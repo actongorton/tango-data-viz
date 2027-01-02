@@ -22,7 +22,7 @@
     // Mouse/Meshes/Textures/Mouse_Texture.tga; LOD1 is a lower-detail copy
     mouse: { '*': { map: T + 'mouse.jpg', color: [0.8, 0.8, 0.8], roughness: 0.9 }, hide: ['Mouse_LOD1'] },
     // Puddles Set/Textures/Puddles.tga (alpha gives the shape), Puddles_Water
-    puddle: { '*': { map: T + 'puddles.png', color: [0.78, 0.86, 0.92], transparent: true, opacity: 0.88, roughness: 0.05, depthWrite: false } },
+    puddle: { '*': { map: T + 'puddles.png', color: [0.78, 0.86, 0.92], transparent: true, opacity: 0.88, roughness: 0.05, depthWrite: false, doubleSided: true } },
     // Cans&Products/Materials/LAB_CHEMICALCANS01_A_D.png (ChemicalCan01_A)
     chemicalbottle: { '*': { map: T + 'chemical-can.jpg', roughness: 0.6 } },
     // Crate of Fruit.dae: SketchUp materials and their textures
@@ -91,7 +91,8 @@
       metalness: spec.metalness || 0,
       transparent: !!spec.transparent,
       opacity: spec.opacity !== undefined ? spec.opacity : 1,
-      depthWrite: spec.depthWrite !== undefined ? spec.depthWrite : true
+      depthWrite: spec.depthWrite !== undefined ? spec.depthWrite : true,
+      side: spec.doubleSided ? THREE.DoubleSide : THREE.FrontSide
     });
     if (spec.color) m.color.setRGB(spec.color[0], spec.color[1], spec.color[2], THREE.SRGBColorSpace);
     if (spec.map) m.map = texture(spec.map, true);
