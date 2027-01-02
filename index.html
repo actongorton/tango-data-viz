@@ -14,6 +14,7 @@
                 crossorigin="anonymous"></script>
         <script src="assets/js/tango-tablet.js"></script>
         <script src="assets/js/kitchen-textures.js"></script>
+        <script src="assets/js/object-materials.js"></script>
         <style>
             body {
                 font-family: Helvetica, sans-serif;
@@ -216,51 +217,51 @@
             <!-- Entities -->
             <!-- ######## -->
             <!-- Step 1: Handwashing Station ... Trash Can -->
-            <a-entity id="trashcan" obj-model="obj: #trashcan-obj" scale="0.01 0.01 0.01" position="0.145 -0.8 -0.66"></a-entity>
+            <a-entity id="trashcan" obj-model="obj: #trashcan-obj" object-materials="trashcan" scale="0.01 0.01 0.01" position="0.145 -0.8 -0.66"></a-entity>
 
             <!-- Step 2: Management Station ... Chef -->
-            <a-entity id="chef" obj-model="obj: #chef-obj" scale="1.5 1.5 1.5" position="4.22 -0.75 0.16"></a-entity>
+            <a-entity id="chef" obj-model="obj: #chef-obj" object-materials="chef" scale="1.5 1.5 1.5" position="4.22 -0.75 0.16"></a-entity>
 
             <!-- Step 3: Dish Washing Sink ... Bleach Bottle -->
-            <a-entity id="bleach" obj-model="obj: #bleach-obj" scale="0.07 0.07 0.07" position="9.163 -0.71 1.33"></a-entity>
-            <a-entity id="chef" obj-model="obj: #chef-obj" scale="1.5 1.5 1.5" position="9.35 -0.75 -0.65"></a-entity>
+            <a-entity id="bleach" obj-model="obj: #bleach-obj" object-materials="bleach" scale="0.07 0.07 0.07" position="9.163 -0.71 1.33"></a-entity>
+            <a-entity id="chef" obj-model="obj: #chef-obj" object-materials="chef" scale="1.5 1.5 1.5" position="9.35 -0.75 -0.65"></a-entity>
 
             <!-- Step 4: Dish Washing Machine ... Large Wrench -->
-            <a-entity id="wrench" obj-model="obj: #wrench-obj" scale="0.001225 0.001225 0.001225" position="6.62 0.0 -0.01"></a-entity>
+            <a-entity id="wrench" obj-model="obj: #wrench-obj" object-materials="wrench" scale="0.001225 0.001225 0.001225" position="6.62 0.0 -0.01"></a-entity>
 
             <!-- Step 5: Ice Maker ... Pipe ... Water Drop -->
-            <a-entity id="pipe" obj-model="obj: #pipe-obj" scale="0.000675 0.000675 0.000675" position="5.95 -0.75 -5.29"></a-entity>
-            <a-entity id="waterdrop" obj-model="obj: #waterdrop-obj" scale="0.00375 0.00375 0.00375" position="6.51 0.0 -5.91"></a-entity>
+            <a-entity id="pipe" obj-model="obj: #pipe-obj" object-materials="pipe" scale="0.000675 0.000675 0.000675" position="5.95 -0.75 -5.29"></a-entity>
+            <a-entity id="waterdrop" obj-model="obj: #waterdrop-obj" object-materials="waterdrop" scale="0.00375 0.00375 0.00375" position="6.51 0.0 -5.91"></a-entity>
 
             <!-- Step 6: Prep Station / Cooler ... Tomatoes -->
-            <a-entity id="tomato" obj-model="obj: #tomato-obj" scale="3.0 3.0 3.0" position="2.28 -0.09 -8.15"></a-entity>
-            <a-entity id="fruitcrate" obj-model="obj: #fruitcrate-obj" scale="0.03 0.03 0.03" position="3.9 0.16 -8.16"></a-entity>
+            <a-entity id="tomato" obj-model="obj: #tomato-obj" object-materials="tomato" scale="3.0 3.0 3.0" position="2.28 -0.09 -8.15"></a-entity>
+            <a-entity id="fruitcrate" obj-model="obj: #fruitcrate-obj" object-materials="fruitcrate" scale="0.03 0.03 0.03" position="3.9 0.16 -8.16"></a-entity>
 
             <!-- Step 7: Prep Station ... Chef-->
-            <a-entity id="chef" obj-model="obj: #chef-obj" scale="1.5 1.5 1.5" position="4.0 -0.75 -13.28"></a-entity>
+            <a-entity id="chef" obj-model="obj: #chef-obj" object-materials="chef" scale="1.5 1.5 1.5" position="4.0 -0.75 -13.28"></a-entity>
 
             <!-- Step 8: Stove ... Chef -->
-            <a-entity id="chef" obj-model="obj: #chef-obj" scale="1.5 1.5 1.5" position="4.2 -0.75 -14.273"></a-entity>
+            <a-entity id="chef" obj-model="obj: #chef-obj" object-materials="chef" scale="1.5 1.5 1.5" position="4.2 -0.75 -14.273"></a-entity>
 
             <!-- Step 9: Prep Station ... Chef -->
-            <a-entity id="chef" obj-model="obj: #chef-obj" scale="1.5 1.5 1.5" position="3.98 -0.75 -15.9"></a-entity>
+            <a-entity id="chef" obj-model="obj: #chef-obj" object-materials="chef" scale="1.5 1.5 1.5" position="3.98 -0.75 -15.9"></a-entity>
 
             <!-- Step 10: Sink ... Puddle of Water and Toilet Paper -->
-            <a-entity id="toiletpaper" obj-model="obj: #toiletpaper-obj" scale="0.0375 0.0375 0.0375" position="-3.73 -0.5 -14.11"></a-entity>
-            <a-entity id="puddle" obj-model="obj: #puddle-obj" scale="1.0 1.0 1.0" position="1.12 -1.8 0.76"></a-entity>
+            <a-entity id="toiletpaper" obj-model="obj: #toiletpaper-obj" object-materials="toiletpaper" scale="0.0375 0.0375 0.0375" position="-3.73 -0.5 -14.11"></a-entity>
+            <a-entity id="puddle" obj-model="obj: #puddle-obj" object-materials="puddle" scale="1.0 1.0 1.0" position="1.12 -1.8 0.76"></a-entity>
 
             <!-- Step 11: Walk in Cooler ... Thermometer -->
-            <a-entity id="thermometer" obj-model="obj: #thermometer-obj" scale="0.09 0.09 0.09" position="-4.11 0.0 -11.03"></a-entity>
+            <a-entity id="thermometer" obj-model="obj: #thermometer-obj" object-materials="thermometer" scale="0.09 0.09 0.09" position="-4.11 0.0 -11.03"></a-entity>
 
             <!-- Step 12: Dry Storage ... Bottles of Chemicals -->
-            <a-entity id="chemicalbottle" obj-model="obj: #bottle-obj" scale="5.0 5.0 5.0" position="-10.28 0 -17.11"></a-entity>
-            <a-entity id="bucket" obj-model="obj: #bucket-obj" scale="1.0 1.0 1.0" position="-10.216 -0.75 -16.177"></a-entity>
+            <a-entity id="chemicalbottle" obj-model="obj: #bottle-obj" object-materials="chemicalbottle" scale="5.0 5.0 5.0" position="-10.28 0 -17.11"></a-entity>
+            <a-entity id="bucket" obj-model="obj: #bucket-obj" object-materials="bucket" scale="1.0 1.0 1.0" position="-10.216 -0.75 -16.177"></a-entity>
 
             <!-- Step 13: Walk in Cooler ... Crates of Fruit -->
-            <a-entity id="fruitcrate" obj-model="obj: #fruitcrate-obj" scale="0.03 0.03 0.03" position="-3.07 -1.8 -4.55"></a-entity>
+            <a-entity id="fruitcrate" obj-model="obj: #fruitcrate-obj" object-materials="fruitcrate" scale="0.03 0.03 0.03" position="-3.07 -1.8 -4.55"></a-entity>
 
             <!-- Step 14: Exit Door ... Mice -->
-            <a-entity id="mouse" obj-model="obj: #mouse-obj" scale="1.0 1.0 1.0" position="-6.18 -0.75 0.73"></a-entity>
+            <a-entity id="mouse" obj-model="obj: #mouse-obj" object-materials="mouse" scale="1.0 1.0 1.0" position="-6.18 -0.75 0.73"></a-entity>
 
 
 
