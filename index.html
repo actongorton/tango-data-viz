@@ -35,9 +35,11 @@
                 cursor: pointer;
                 border: 1px solid #333;
             }
-            #menu-button:hover {
-                background-color: white;
-                color: black;
+            @media (hover: hover) {
+                #menu-button:hover {
+                    background-color: white;
+                    color: black;
+                }
             }
             #menu {
                 display: none;
@@ -90,12 +92,27 @@
             }
             #playback button, #playback select {
                 font: inherit; color: white; background: #555; border: 1px solid #777;
-                padding: 3px 8px; cursor: pointer; min-width: 30px;
+                padding: 0 8px; height: 32px; cursor: pointer; min-width: 36px;
+                border-radius: 4px; flex: none;
             }
-            #playback button:hover { background: white; color: black; }
+            #playback button {
+                display: inline-flex; align-items: center; justify-content: center;
+                -webkit-tap-highlight-color: transparent;
+            }
+            #playback button svg { width: 18px; height: 18px; fill: currentColor; }
+            @media (hover: hover) { #playback button:hover { background: white; color: black; } }
+            #playback button:active { background: #777; }
             #pb-slider { flex: 1; min-width: 80px; cursor: pointer; }
-            #pb-label { min-width: 118px; text-align: right; font-variant-numeric: tabular-nums; }
+            #pb-label { min-width: 118px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
             #pb-mode { font-size: 12px; opacity: 0.85; white-space: nowrap; }
+            /* phones: buttons and readout on one row, the slider full width below */
+            @media (max-width: 600px) {
+                #playback { flex-wrap: wrap; bottom: 8px; padding: 8px 10px; gap: 8px 10px; }
+                #playback button, #playback select { height: 40px; min-width: 44px; }
+                #pb-slider { order: 10; flex-basis: 100%; height: 28px; margin: 0; }
+                #pb-label { min-width: 0; margin-left: auto; }
+                #pb-mode { display: none; }
+            }
             #startup {
                 text-align: center;
                 width: 100%;
@@ -195,9 +212,9 @@
 
         <!-- Playback of the selected participant's walk -->
         <div id="playback">
-            <button id="pb-back" title="Previous pose (left arrow)">&#9664;&#9664;</button>
-            <button id="pb-play" title="Play or pause (space)">&#9654;</button>
-            <button id="pb-fwd" title="Next pose (right arrow)">&#9654;&#9654;</button>
+            <button id="pb-back" title="Previous pose (left arrow)" aria-label="Previous pose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button>
+            <button id="pb-play" title="Play or pause (space)" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15L19.5 12z"/></svg></button>
+            <button id="pb-fwd" title="Next pose (right arrow)" aria-label="Next pose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM5 5v14l10-7z"/></svg></button>
             <input type="range" id="pb-slider" min="0" max="0" value="0" step="1" aria-label="Pose">
             <span id="pb-label">Pose 0 / 0</span>
             <select id="pb-speed" aria-label="Playback speed">
@@ -379,6 +396,8 @@
             });
         });
 
+        var PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15L19.5 12z"/></svg>';
+        var PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
         var tangoEl = document.querySelector('#tango-data');
         var tango = function () { return tangoEl.components['tango-path']; };
         var camEl = document.querySelector('[camera]');
@@ -403,7 +422,7 @@
             $('#playback').css('display', st.total ? 'flex' : 'none');
             $('#pb-slider').attr('max', Math.max(0, st.total - 1)).val(st.index);
             $('#pb-label').text('Pose ' + (st.total ? st.index + 1 : 0) + ' / ' + st.total);
-            $('#pb-play').html(st.playing ? '&#10073;&#10073;' : '&#9654;');
+            $('#pb-play').html(st.playing ? PAUSE_ICON : PLAY_ICON).attr('aria-label', st.playing ? 'Pause' : 'Play');
         });
         $('#pb-speed').on('change', function () { tango().setSpeed(Number(this.value)); });
         $('#pb-play').on('click', function () { tango().setPlaying(!tango().fp.playing); });
