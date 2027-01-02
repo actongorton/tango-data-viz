@@ -42,7 +42,8 @@
             #menu {
                 display: none;
                 width: 300px;
-                height: 470px;
+                height: auto;
+                padding-bottom: 6px;
                 position: fixed;
                 top: 75px;
                 left: 5px;
@@ -74,6 +75,27 @@
                 min-height: 1.2em;
                 font-size: 13px;
             }
+            #menu-panel .mode button {
+                font: inherit; color: white; background: #444; border: 1px solid #777;
+                padding: 4px 10px; cursor: pointer; width: 48%;
+            }
+            #menu-panel .mode button.active { background: #2b5fd9; border-color: white; }
+            #playback {
+                display: none;
+                position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+                z-index: 10; width: min(680px, 94vw); box-sizing: border-box;
+                padding: 8px 12px; background: rgba(40, 40, 40, 0.82); color: white;
+                font-size: 13px; border: 1px solid #555;
+                align-items: center; gap: 8px;
+            }
+            #playback button, #playback select {
+                font: inherit; color: white; background: #555; border: 1px solid #777;
+                padding: 3px 8px; cursor: pointer; min-width: 30px;
+            }
+            #playback button:hover { background: white; color: black; }
+            #pb-slider { flex: 1; min-width: 80px; cursor: pointer; }
+            #pb-label { min-width: 118px; text-align: right; font-variant-numeric: tabular-nums; }
+            #pb-mode { font-size: 12px; opacity: 0.85; white-space: nowrap; }
             #startup {
                 text-align: center;
                 width: 100%;
@@ -137,7 +159,16 @@
                     </tr>
                     </tbody>
                 </table>
-                <p><label><input type="checkbox" id="show-view" checked> Show camera view</label></p>
+                <p>View</p>
+                <p class="mode">
+                    <button id="mode-observer" class="active" title="Fly around the kitchen (WASD and mouse)">Observer</button>
+                    <button id="mode-first" title="Look through the tablet's camera">First person</button>
+                </p>
+                <p>
+                    <label><input type="checkbox" id="show-view" checked> Camera view (RGB-IR, red)</label><br>
+                    <label><input type="checkbox" id="show-tracking" checked> Motion-tracking view (fisheye, teal)</label><br>
+                    <label><input type="checkbox" id="show-all"> Show every pose at once</label>
+                </p>
                 <p id="status"></p>
             </div>
         </div>
@@ -161,6 +192,21 @@
             <!--<br><br>-->
             <!--<p id="dismss-intro" class="button">Dismiss</p>-->
         <!--</div>-->
+
+        <!-- Playback of the selected participant's walk -->
+        <div id="playback">
+            <button id="pb-back" title="Previous pose (left arrow)">&#9664;&#9664;</button>
+            <button id="pb-play" title="Play or pause (space)">&#9654;</button>
+            <button id="pb-fwd" title="Next pose (right arrow)">&#9654;&#9654;</button>
+            <input type="range" id="pb-slider" min="0" max="0" value="0" step="1" aria-label="Pose">
+            <span id="pb-label">Pose 0 / 0</span>
+            <select id="pb-speed" aria-label="Playback speed">
+                <option value="1">1&times;</option>
+                <option value="4" selected>4&times;</option>
+                <option value="10">10&times;</option>
+            </select>
+            <span id="pb-mode">Observer</span>
+        </div>
 
         <!-- A Frame -->
         <a-scene vr-mode-ui="enabled: true">
@@ -309,7 +355,10 @@
 
     $(function () {
         var scene = document.querySelector('a-scene');
-        var start = function () { loadParticipant('rpx'); };
+        var start = function () {
+            document.querySelector('#tango-data').components['tango-path'].setSpeed(Number($('#pb-speed').val()));
+            loadParticipant('rpx');
+        };
         if (scene.hasLoaded) { start(); } else { scene.addEventListener('loaded', start); }
 
         // Actions for menu button
@@ -330,8 +379,42 @@
             });
         });
 
-        $('#show-view').on('change', function () {
-            document.querySelector('#tango-data').setAttribute('tango-path', 'showView', this.checked);
+        var tangoEl = document.querySelector('#tango-data');
+        var tango = function () { return tangoEl.components['tango-path']; };
+        var camEl = document.querySelector('[camera]');
+
+        $('#show-view').on('change', function () { tangoEl.setAttribute('tango-path', 'showView', this.checked); });
+        $('#show-tracking').on('change', function () { tangoEl.setAttribute('tango-path', 'showTracking', this.checked); });
+        $('#show-all').on('change', function () { tangoEl.setAttribute('tango-path', 'showAll', this.checked); });
+
+        // Observer / first-person
+        function setMode(first) {
+            if (first) { tango().enterFirstPerson(camEl); } else { tango().exitFirstPerson(); }
+            $('#mode-first').toggleClass('active', first);
+            $('#mode-observer').toggleClass('active', !first);
+            $('#pb-mode').text(first ? 'First person' : 'Observer');
+        }
+        $('#mode-observer').on('click', function () { setMode(false); });
+        $('#mode-first').on('click', function () { setMode(true); });
+
+        // Playback bar
+        tangoEl.addEventListener('fp-change', function (ev) {
+            var st = ev.detail;
+            $('#playback').css('display', st.total ? 'flex' : 'none');
+            $('#pb-slider').attr('max', Math.max(0, st.total - 1)).val(st.index);
+            $('#pb-label').text('Pose ' + (st.total ? st.index + 1 : 0) + ' / ' + st.total);
+            $('#pb-play').html(st.playing ? '&#10073;&#10073;' : '&#9654;');
+        });
+        $('#pb-speed').on('change', function () { tango().setSpeed(Number(this.value)); });
+        $('#pb-play').on('click', function () { tango().setPlaying(!tango().fp.playing); });
+        $('#pb-back').on('click', function () { tango().setPlaying(false); tango().setIndex(Math.round(tango().fp.index) - 1); });
+        $('#pb-fwd').on('click', function () { tango().setPlaying(false); tango().setIndex(Math.round(tango().fp.index) + 1); });
+        $('#pb-slider').on('input', function () { tango().setPlaying(false); tango().setIndex(Number(this.value)); });
+        $(document).on('keydown', function (e) {
+            if (!tango().positions.length || $(e.target).is('input, select, textarea')) { return; }
+            if (e.key === ' ') { e.preventDefault(); $('#pb-play').trigger('click'); }
+            else if (e.key === 'ArrowLeft' && tango().fp.on) { $('#pb-back').trigger('click'); }
+            else if (e.key === 'ArrowRight' && tango().fp.on) { $('#pb-fwd').trigger('click'); }
         });
     });
 </script>

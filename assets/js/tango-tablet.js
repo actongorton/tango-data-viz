@@ -19,8 +19,17 @@
   var W = 0.19633, H = 0.11977, D = 0.01536;
   var BACK = D / 2, FRONT = -D / 2;
 
-  // Camera view drawn in front of each tablet: roughly the colour camera's field of view.
-  var VIEW_HALF_H = 31.5, VIEW_HALF_V = 19, VIEW_DEPTH = 0.25;
+  // Rear lenses, in the tablet frame (see the hardware diagram).
+  var BAND_Y = H / 2 - 0.0125;
+  var RGB_LENS = [-W * 0.264, BAND_Y, BACK];   // RGB-IR colour/depth camera
+  var FISHEYE_LENS = [-W * 0.005, BAND_Y, BACK]; // motion-tracking (SLAM) camera
+
+  // Colour camera: about +/-31.5 deg by +/-19 deg (an estimate, not a measured value).
+  var VIEW_HALF_H = 31.5, VIEW_HALF_V = 19, VIEW_DEPTH = 0.3;
+  // Fisheye motion-tracking camera: a wide ~170 deg lens (press specs give 170-180 deg).
+  var TRACK_HALF = 85, TRACK_RADIUS = 0.12;
+  // Playback speed of the logs: about two poses a second were recorded.
+  var POSES_PER_SECOND = 2;
 
   function roundedRect(w, h, r) {
     var s = new THREE.Shape(), x = -w / 2, y = -h / 2;
@@ -102,7 +111,7 @@
     });
     body.translate(0, 0, -(D - 2 * bevel) / 2);
 
-    var bandY = H / 2 - 0.0125;          // centre line of the rear camera strip
+    var bandY = BAND_Y;                   // centre line of the rear camera strip
     var lensZ = BACK + 0.0011;
 
     var mat = function (o) { return new THREE.MeshStandardMaterial(o); };
@@ -142,10 +151,11 @@
     });
   }
 
+  // Colour camera: a frustum from the RGB-IR lens.
   function viewCone() {
     var hw = VIEW_DEPTH * Math.tan(VIEW_HALF_H * Math.PI / 180);
     var hh = VIEW_DEPTH * Math.tan(VIEW_HALF_V * Math.PI / 180);
-    var o = [-W * 0.005, H / 2 - 0.0125, BACK];
+    var o = RGB_LENS;
     var z = BACK + VIEW_DEPTH;
     var c = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(function (p) { return [o[0] + p[0], o[1] + p[1], z]; });
     var seg = [];
@@ -153,71 +163,210 @@
     return seg;
   }
 
+  // Motion-tracking camera: a wide dome from the fisheye lens (rays plus two rims).
+  function trackingDome() {
+    var o = FISHEYE_LENS, seg = [], N = 20, d2r = Math.PI / 180;
+    function pt(polar, az) {
+      var r = TRACK_RADIUS * Math.sin(polar * d2r);
+      return [o[0] + r * Math.cos(az), o[1] + r * Math.sin(az), o[2] + TRACK_RADIUS * Math.cos(polar * d2r)];
+    }
+    [TRACK_HALF, TRACK_HALF / 2].forEach(function (polar) {
+      for (var i = 0; i < N; i++) { seg.push(pt(polar, i / N * 2 * Math.PI), pt(polar, (i + 1) / N * 2 * Math.PI)); }
+    });
+    for (var j = 0; j < 8; j++) { seg.push(o, pt(TRACK_HALF, j / 8 * 2 * Math.PI)); }
+    return seg;
+  }
+
+  function lineSet(matrices, shape, color, opacity) {
+    var v = new THREE.Vector3(), pts = new Float32Array(matrices.length * shape.length * 3), k = 0;
+    matrices.forEach(function (mx) {
+      for (var i = 0; i < shape.length; i++) {
+        v.fromArray(shape[i]).applyMatrix4(mx);
+        pts[k++] = v.x; pts[k++] = v.y; pts[k++] = v.z;
+      }
+    });
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+    return new THREE.LineSegments(g, new THREE.LineBasicMaterial({
+      color: color, transparent: true, opacity: opacity, depthWrite: false
+    }));
+  }
+
   AFRAME.registerComponent('tango-path', {
     schema: {
-      showView: { default: true }
+      showAll: { default: false },      // every pose at once (the overview)
+      showView: { default: true },      // colour-camera outline
+      showTracking: { default: true }   // motion-tracking (fisheye) outline
     },
 
     init: function () {
       this.parts = buildParts();
       this.cone = viewCone();
-      this.group = new THREE.Group();
-      this.el.setObject3D('tablets', this.group);
-      this.poses = [];
+      this.dome = trackingDome();
+      this.positions = [];
+      this.quats = [];
+      this.fp = { on: false, index: 0, playing: false, speed: 1 };
+      this.yFlip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+
+      // overview: every pose as instanced tablets and merged outlines
+      this.all = new THREE.Group();
+      // playback: one tablet at the current pose, with its own outlines
+      this.current = new THREE.Group();
+      this.parts.forEach(function (part) { this.current.add(new THREE.Mesh(part.geo, part.mat)); }, this);
+      this.curCone = lineSet([new THREE.Matrix4()], this.cone, '#e0443c', 0.9);
+      this.curDome = lineSet([new THREE.Matrix4()], this.dome, '#1f9fb4', 0.7);
+      this.current.add(this.curCone, this.curDome);
+      this.current.visible = false;
+      this.trail = null;
+
+      this.root = new THREE.Group();
+      this.root.add(this.all, this.current);
+      this.el.setObject3D('tablets', this.root);
     },
 
-    update: function () {
-      if (this.coneLines) { this.coneLines.visible = this.data.showView; }
+    update: function () { this.refresh(); },
+
+    refresh: function () {
+      var d = this.data, has = this.positions.length > 0;
+      this.all.visible = d.showAll;
+      if (this.coneLines) { this.coneLines.visible = d.showView; }
+      if (this.domeLines) { this.domeLines.visible = d.showTracking; }
+      this.current.visible = has && !this.fp.on;
+      this.curCone.visible = d.showView;
+      this.curDome.visible = d.showTracking;
+      if (this.trail) { this.trail.visible = !d.showAll; }
     },
 
     // poses: [{position: [x, y, z], rotation: [x, y, z] (degrees, A-Frame order)}]
     setPoses: function (poses) {
       this.clear();
-      this.poses = poses;
       if (!poses.length) { return; }
 
       var m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
       var p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), d2r = Math.PI / 180;
+      var positions = this.positions = [], quats = this.quats = [];
       var matrices = poses.map(function (pose) {
         e.set(pose.rotation[0] * d2r, pose.rotation[1] * d2r, pose.rotation[2] * d2r, 'YXZ');
         q.setFromEuler(e);
         p.fromArray(pose.position);
+        positions.push(p.clone()); quats.push(q.clone());
         return m.compose(p, q, s).clone();
       });
 
-      var group = this.group;
+      var all = this.all;
       this.parts.forEach(function (part) {
         var mesh = new THREE.InstancedMesh(part.geo, part.mat, matrices.length);
         matrices.forEach(function (mx, i) { mesh.setMatrixAt(i, mx); });
         mesh.instanceMatrix.needsUpdate = true;
         mesh.computeBoundingSphere();
-        group.add(mesh);
+        all.add(mesh);
       });
+      this.coneLines = lineSet(matrices, this.cone, '#e0443c', 0.18);
+      this.domeLines = lineSet(matrices, this.dome, '#1f9fb4', 0.08);
+      all.add(this.coneLines, this.domeLines);
 
-      // every pose's camera view, merged into one line set
-      var v = new THREE.Vector3(), pts = new Float32Array(matrices.length * this.cone.length * 3), k = 0, cone = this.cone;
-      matrices.forEach(function (mx) {
-        for (var i = 0; i < cone.length; i++) {
-          v.fromArray(cone[i]).applyMatrix4(mx);
-          pts[k++] = v.x; pts[k++] = v.y; pts[k++] = v.z;
-        }
-      });
-      var lg = new THREE.BufferGeometry();
-      lg.setAttribute('position', new THREE.BufferAttribute(pts, 3));
-      this.coneLines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({
-        color: '#e0443c', transparent: true, opacity: 0.18, depthWrite: false
-      }));
-      this.coneLines.visible = this.data.showView;
-      group.add(this.coneLines);
+      // the walk so far, drawn up to the current pose
+      var tg = new THREE.BufferGeometry().setFromPoints(positions);
+      this.trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: '#2b5fd9', transparent: true, opacity: 0.75 }));
+      this.trail.frustumCulled = false;
+      this.root.add(this.trail);
+
+      this.fp.playing = false;
+      this.setIndex(0);
+    },
+
+    // ---- Playback ----
+    setIndex: function (i) {
+      var n = this.positions.length;
+      this.fp.index = n ? Math.max(0, Math.min(n - 1, i)) : 0;
+      this.applyPose();
+      this.el.emit('fp-change', this.fpState());
+    },
+
+    setPlaying: function (on) {
+      this.fp.playing = !!on && this.positions.length > 1;
+      if (this.fp.playing && this.fp.index >= this.positions.length - 1) { this.fp.index = 0; }
+      this.el.emit('fp-change', this.fpState());
+    },
+
+    setSpeed: function (x) { this.fp.speed = x; },
+
+    fpState: function () {
+      return { on: this.fp.on, playing: this.fp.playing, index: Math.round(this.fp.index), total: this.positions.length };
+    },
+
+    // interpolated pose of the tablet at the current (fractional) index
+    poseAt: function (pos, q) {
+      var i = this.fp.index, i0 = Math.floor(i), i1 = Math.min(i0 + 1, this.positions.length - 1), t = i - i0;
+      q.slerpQuaternions(this.quats[i0], this.quats[i1], t);
+      pos.lerpVectors(this.positions[i0], this.positions[i1], t);
+    },
+
+    applyPose: function () {
+      if (!this.positions.length) { this.refresh(); return; }
+      var pos = new THREE.Vector3(), q = new THREE.Quaternion();
+      this.poseAt(pos, q);
+      this.current.position.copy(pos);
+      this.current.quaternion.copy(q);
+      if (this.trail) { this.trail.geometry.setDrawRange(0, Math.floor(this.fp.index) + 1); }
+      if (this.fp.on) {
+        var o = this.fp.cam.object3D;
+        o.position.copy(pos).add(new THREE.Vector3().fromArray(RGB_LENS).applyQuaternion(q));
+        // the rear camera looks along the tablet's +z; an A-Frame camera looks along -z
+        o.quaternion.copy(q).multiply(this.yFlip);
+      }
+      this.refresh();
+    },
+
+    tick: function (time, dt) {
+      if (!this.fp.playing || !dt) { return; }
+      var last = this.positions.length - 1;
+      var next = this.fp.index + Math.min(dt, 100) / 1000 * POSES_PER_SECOND * this.fp.speed;
+      if (next >= last) { next = last; this.fp.playing = false; }
+      var before = Math.round(this.fp.index);
+      this.fp.index = next;
+      this.applyPose();
+      if (Math.round(next) !== before || !this.fp.playing) { this.el.emit('fp-change', this.fpState()); }
+    },
+
+    // ---- First-person mode: look through the colour camera of the current pose ----
+    enterFirstPerson: function (camEl) {
+      if (this.fp.on || !camEl) { return; }
+      var o = camEl.object3D;
+      this.fp.cam = camEl;
+      this.fp.saved = { position: o.position.clone(), quaternion: o.quaternion.clone(), fov: camEl.getAttribute('camera').fov };
+      camEl.setAttribute('look-controls', 'enabled', false);
+      camEl.setAttribute('wasd-controls', 'enabled', false);
+      camEl.setAttribute('camera', 'fov', 2 * VIEW_HALF_V);
+      this.fp.on = true;
+      this.applyPose();
+      this.el.emit('fp-change', this.fpState());
+    },
+
+    exitFirstPerson: function () {
+      if (!this.fp.on) { return; }
+      var camEl = this.fp.cam, sv = this.fp.saved;
+      this.fp.on = false;
+      camEl.object3D.position.copy(sv.position);
+      camEl.object3D.quaternion.copy(sv.quaternion);
+      camEl.setAttribute('camera', 'fov', sv.fov);
+      camEl.setAttribute('look-controls', 'enabled', true);
+      camEl.setAttribute('wasd-controls', 'enabled', true);
+      this.refresh();
+      this.el.emit('fp-change', this.fpState());
     },
 
     clear: function () {
-      var group = this.group;
-      group.children.slice().forEach(function (c) {
-        group.remove(c);
+      var all = this.all;
+      all.children.slice().forEach(function (c) {
+        all.remove(c);
         if (c.isInstancedMesh) { c.dispose(); } else if (c.geometry) { c.geometry.dispose(); c.material.dispose(); }
       });
-      this.coneLines = null;
+      if (this.trail) { this.root.remove(this.trail); this.trail.geometry.dispose(); this.trail.material.dispose(); }
+      this.trail = this.coneLines = this.domeLines = null;
+      this.positions = []; this.quats = [];
+      this.fp.playing = false; this.fp.index = 0;
+      this.refresh();
     },
 
     remove: function () {
